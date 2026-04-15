@@ -505,3 +505,395 @@ test('products are scoped to tenant', function () {
 7. **Test both tenant isolation and cross-tenant boundaries**
 8. **Never hardcode schema names** — always use the tenant model's methods
 9. **Run `tenants:migrate` in CI/CD** alongside normal `migrate`
+
+## Common Pitfalls and Their Fixes
+
+### 1. Queued Jobs Lose Tenant Context
+
+**Problem**: Jobs dispatched from a tenant request execute in the queue worker without any tenant initialized. Queries hit the central `public` schema, returning wrong data or throwing "table not found" errors.
+
+**Why it happens**: Queue workers are long-running CLI processes — they don't go through HTTP middleware, so no tenant is bootstrapped unless you explicitly handle it.
+
+**Fix**: Ensure `QueueTenancyBootstrapper` is in your bootstrappers list. This serializes the tenant ID into the job payload and re-initializes tenancy when the worker picks up the job.
+
+```php
+// config/tenancy.php — bootstrappers array
+'bootstrappers' => [
+    Stancl\Tenancy\Bootstrappers\DatabaseTenancyBootstrapper::class,
+    Stancl\Tenancy\Bootstrappers\CacheTenancyBootstrapper::class,
+    Stancl\Tenancy\Bootstrappers\QueueTenancyBootstrapper::class, // ← required
+],
+```
+
+If you dispatch a job **outside** an initialized tenant context (e.g., from a central command that loops over tenants), manually set the tenant on the job:
+
+```php
+foreach (Tenant::all() as $tenant) {
+    tenancy()->initialize($tenant);
+
+    dispatch(new ProcessDailySalesReport($tenant->stores->pluck('id')));
+
+    tenancy()->end();
+}
+```
+
+**Verification**: Log `tenant()->getTenantKey()` at the start of your job's `handle()` method and confirm it matches expectations in the queue worker output.
+
+---
+
+### 2. Cache Key Collisions Between Tenants
+
+**Problem**: Two tenants cache under the same key (e.g., `daily-sales`), so Tenant B reads Tenant A's cached data.
+
+**Why it happens**: `CacheTenancyBootstrapper` was not registered, or code runs outside tenant context (e.g., a scheduled command) without initializing tenancy first.
+
+**Fix**: Ensure `CacheTenancyBootstrapper` is in the bootstrappers list — it automatically prefixes all cache keys with the tenant ID.
+
+```php
+// config/tenancy.php — bootstrappers array
+Stancl\Tenancy\Bootstrappers\CacheTenancyBootstrapper::class,
+```
+
+**Never manually prefix cache keys** — let the bootstrapper handle it:
+
+```php
+// ✅ Correct — bootstrapper prefixes automatically
+Cache::remember('daily-sales', 300, fn () => Order::today()->sum('total'));
+
+// ❌ Wrong — manual prefix leads to inconsistency
+Cache::remember("tenant_{$tenantId}_daily-sales", 300, fn () => ...);
+```
+
+If you need to access central cache from within tenant context, use `Cache::store('central')` with a dedicated central cache store configured in `config/cache.php`.
+
+---
+
+### 3. Forgetting Tenant Initialization in CLI / Scripts
+
+**Problem**: Artisan commands, scheduled tasks, or tinker sessions query the central schema instead of a tenant schema because tenancy was never initialized.
+
+**Why it happens**: CLI processes don't pass through HTTP middleware. There is no domain to resolve, so the tenant is never bootstrapped.
+
+**Fix**: Always initialize tenancy explicitly in Artisan commands and scheduled tasks:
+
+```php
+// In an Artisan command
+public function handle(): int
+{
+    $tenant = Tenant::findOrFail($this->argument('tenant'));
+    tenancy()->initialize($tenant);
+
+    // Now all queries run against the tenant's schema
+    $this->info('Products: ' . Product::count());
+
+    tenancy()->end();
+
+    return self::SUCCESS;
+}
+```
+
+For scheduled commands that run per-tenant:
+
+```php
+// app/Console/Kernel.php or routes/console.php
+Schedule::call(function () {
+    Tenant::all()->each(function (Tenant $tenant) {
+        tenancy()->initialize($tenant);
+        dispatch(new GenerateEndOfDayReport());
+        tenancy()->end();
+    });
+})->dailyAt('23:55');
+```
+
+For **tinker**, initialize before querying:
+
+```bash
+php artisan tinker --execute '
+    tenancy()->initialize(\App\Models\Tenant::find("acme"));
+    \App\Models\Product::count();
+'
+```
+
+---
+
+### 4. Cross-Tenant Data Leakage
+
+**Problem**: A request or job accidentally exposes or mutates another tenant's data.
+
+**Common causes**:
+- Forgetting to call `tenancy()->end()` before switching to another tenant in a loop
+- Using `withoutGlobalScope('tenant')` carelessly on central models
+- Caching Eloquent models or query results in a singleton/static property that persists across requests (e.g., Octane or Swoole)
+- Raw DB queries (`DB::select(...)`) that don't respect schema context
+
+**Fixes**:
+
+1. **Always pair `initialize` / `end` in loops**:
+```php
+foreach (Tenant::all() as $tenant) {
+    tenancy()->initialize($tenant);
+    // ... work ...
+    tenancy()->end(); // ← don't forget
+}
+```
+
+2. **Avoid removing tenant global scopes** unless you're a superadmin performing a deliberate cross-tenant operation guarded by authorization:
+```php
+// ❌ Dangerous — leaks data across tenants
+User::withoutGlobalScope('tenant')->get();
+
+// ✅ Only with explicit authorization
+Gate::authorize('access-all-tenants');
+User::withoutGlobalScope('tenant')->get();
+```
+
+3. **Never cache Eloquent models in static/singleton properties** — they'll bleed across tenants in long-running processes (Octane, queue workers):
+```php
+// ❌ Static cache survives across tenants
+private static ?Collection $cachedProducts = null;
+
+// ✅ Use the cache bootstrapper instead
+Cache::remember('products', 60, fn () => Product::all());
+```
+
+4. **Use the tenant DB connection for raw queries** instead of the default `DB` facade:
+```php
+// ✅ Respects current tenant schema
+DB::connection('tenant')->select('SELECT * FROM products');
+```
+
+---
+
+### 5. Foreign Keys Across Schemas
+
+**Problem**: A tenant-schema table tries to reference a central-schema table (e.g., `users` in `public`) with a foreign key, and the migration fails or the constraint doesn't work as expected.
+
+**Why it happens**: PostgreSQL foreign keys across schemas require fully qualified table names (`public.users`), which Laravel's `foreignId()->constrained()` doesn't produce by default.
+
+**Fix**: Avoid cross-schema foreign keys entirely. Instead, store the reference as a plain column without a database-level constraint, and enforce integrity at the application level:
+
+```php
+// Tenant migration — references a central user
+Schema::create('shifts', function (Blueprint $table) {
+    $table->uuid('id')->primary();
+
+    // ✅ Store the user ID without a cross-schema FK constraint
+    $table->foreignId('cashier_user_id');
+    // Do NOT use ->constrained('users') — it targets the wrong schema
+
+    $table->timestamps();
+});
+```
+
+If you absolutely need referential integrity, move the referenced data into the tenant schema (e.g., replicate minimal user info) or use database triggers. But the recommended approach is **application-level validation**:
+
+```php
+// In a Form Request or service class
+$user = User::on('central')->findOrFail($request->cashier_user_id);
+```
+
+---
+
+### 6. File Storage Not Tenant-Aware
+
+**Problem**: File uploads from different tenants overwrite each other or are accessible cross-tenant because they all write to the same storage directory.
+
+**Why it happens**: `FilesystemTenancyBootstrapper` is not registered, or code uses a non-tenant disk (e.g., the default `local` or `public` disk).
+
+**Fix**: Register the filesystem bootstrapper and always use the `tenant` disk for tenant uploads:
+
+```php
+// config/tenancy.php — bootstrappers array
+Stancl\Tenancy\Bootstrappers\FilesystemTenancyBootstrapper::class,
+```
+
+```php
+// ✅ Correct — uses the tenant-scoped disk
+Storage::disk('tenant')->put('receipts/receipt_001.pdf', $pdfContent);
+
+// ❌ Wrong — writes to shared storage
+Storage::disk('local')->put('receipts/receipt_001.pdf', $pdfContent);
+```
+
+Configure `suffix_base` in the filesystem bootstrapper config so each tenant's files are stored under `storage/app/tenant/{tenant_id}/`:
+
+```php
+// config/tenancy.php
+'filesystem' => [
+    'suffix_base' => 'tenant',
+    'disks' => [
+        'local', 'public', // disks that should be made tenant-aware
+    ],
+    'root_override' => [
+        'local' => '%storage_path%/app/tenant/%tenant_id%',
+        'public' => '%storage_path%/app/public/tenant/%tenant_id%',
+    ],
+],
+```
+
+**Serving tenant files**: If using `public` disk, register a route that verifies the authenticated user's tenant before returning the file — never expose the raw storage path.
+
+---
+
+### 7. Running Central Migrations with `tenants:migrate`
+
+**Problem**: Running `php artisan tenants:migrate` picks up central migrations, creating duplicate `users` or `cache` tables inside tenant schemas.
+
+**Fix**: Tenant migrations must live in a separate directory (`database/migrations/tenant/`). Configure this path in `config/tenancy.php`:
+
+```php
+// config/tenancy.php
+'migration_parameters' => [
+    '--path' => [database_path('migrations/tenant')],
+    '--realpath' => true,
+],
+```
+
+Verify the separation:
+```bash
+# Central only
+php artisan migrate --path=database/migrations
+
+# Tenant only
+php artisan tenants:migrate
+```
+
+---
+
+### 8. Broadcast / WebSocket Channels Not Tenant-Scoped
+
+**Problem**: Tenants receive real-time events from other tenants because channel names collide (e.g., `orders.{orderId}`).
+
+**Fix**: Always prefix broadcast channel names with the tenant ID:
+
+```php
+// In your broadcastable event
+public function broadcastOn(): array
+{
+    return [
+        new PrivateChannel('tenant.' . tenant()->getTenantKey() . '.orders.' . $this->order->id),
+    ];
+}
+```
+
+And authorize accordingly:
+
+```php
+// routes/channels.php
+Broadcast::channel('tenant.{tenantId}.orders.{orderId}', function (User $user, string $tenantId, string $orderId) {
+    return $user->tenant_id === $tenantId
+        && $user->can('view', Order::find($orderId));
+});
+```
+
+---
+
+### 9. Session Conflicts in Shared Cookie Domain
+
+**Problem**: Users logged into Tenant A's subdomain are also (incorrectly) authenticated on Tenant B's subdomain because cookies are set on the root domain.
+
+**Fix**: Configure the session cookie domain to be null (so it defaults to the current subdomain) rather than a wildcard root domain:
+
+```php
+// config/session.php
+'domain' => null, // ← each subdomain gets its own session cookie
+```
+
+If you explicitly set `SESSION_DOMAIN=.irra-pos.com`, sessions will be shared across all subdomains — **do not do this** in a multi-tenant setup.
+
+---
+
+### 10. N+1 Queries When Iterating Over Tenants
+
+**Problem**: Superadmin dashboards or global reports loop over tenants, firing hundreds of unoptimized queries.
+
+**Fix**: Batch tenant operations and use eager loading within each tenant context:
+
+```php
+// ❌ N+1 — queries products per tenant inside the loop
+$stats = Tenant::all()->map(function (Tenant $tenant) {
+    tenancy()->initialize($tenant);
+    $count = Product::count(); // fires a query per tenant
+    tenancy()->end();
+    return ['tenant' => $tenant->id, 'products' => $count];
+});
+
+// ✅ Better — dispatch a job per tenant and aggregate results asynchronously
+Tenant::all()->each(function (Tenant $tenant) {
+    dispatch(new CollectTenantStats($tenant));
+});
+```
+
+For synchronous cross-tenant reports, use `tenancy()->runForMultiple()` if available, or run raw cross-schema SQL via the central connection:
+
+```php
+// PostgreSQL cross-schema query (read-only reporting)
+$results = DB::select("
+    SELECT t.id AS tenant_id, count(p.id) AS product_count
+    FROM public.tenants t
+    LEFT JOIN LATERAL (
+        SELECT id FROM tenant_{t.id}.products
+    ) p ON true
+    GROUP BY t.id
+");
+```
+
+---
+
+### 11. Forgetting `tenancy()->end()` Causes State Pollution
+
+**Problem**: After processing one tenant in a loop or test, the next iteration still operates in the previous tenant's context because `tenancy()->end()` was never called.
+
+**Fix**: Always use try/finally to guarantee cleanup:
+
+```php
+foreach (Tenant::all() as $tenant) {
+    tenancy()->initialize($tenant);
+    try {
+        // ... tenant work ...
+    } finally {
+        tenancy()->end();
+    }
+}
+```
+
+In tests, use `afterEach` to reset:
+
+```php
+afterEach(function () {
+    if (tenancy()->initialized) {
+        tenancy()->end();
+    }
+});
+```
+
+---
+
+### 12. Seeder Runs Against Wrong Schema
+
+**Problem**: `php artisan db:seed` populates the central schema instead of tenant schemas, or vice versa.
+
+**Fix**: Use separate seeders for central and tenant contexts:
+
+```bash
+# Central seeding
+php artisan db:seed --class=DatabaseSeeder
+
+# Tenant seeding
+php artisan tenants:seed --class=TenantDatabaseSeeder
+```
+
+Ensure tenant seeders are in the correct namespace and reference tenant-schema models only:
+
+```php
+// database/seeders/TenantDatabaseSeeder.php
+class TenantDatabaseSeeder extends Seeder
+{
+    public function run(): void
+    {
+        // These models target the current tenant schema
+        Category::factory()->count(10)->create();
+        Product::factory()->count(50)->create();
+    }
+}
+```

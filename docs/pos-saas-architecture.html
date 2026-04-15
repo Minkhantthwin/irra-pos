@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SaaS POS System — Architecture & Stack Guide</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,500;0,9..40,700;1,9..40,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #11141c;
+    --surface2: #181c27;
+    --border: #252b3b;
+    --accent: #00e5a0;
+    --accent2: #4f8eff;
+    --accent3: #ff6b6b;
+    --accent4: #ffcc44;
+    --text: #e8eaf0;
+    --text-muted: #6b7494;
+    --text-dim: #3a4060;
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  /* ── GRID BG ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.25;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .page { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 60px 32px; }
+
+  /* ── HEADER ── */
+  .hero {
+    text-align: center;
+    margin-bottom: 80px;
+    animation: fadeUp 0.8s ease both;
+  }
+  .hero-tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    padding: 4px 14px;
+    border-radius: 2px;
+    margin-bottom: 24px;
+    text-transform: uppercase;
+  }
+  .hero h1 {
+    font-family: var(--mono);
+    font-size: clamp(28px, 5vw, 54px);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    margin-bottom: 16px;
+  }
+  .hero h1 span { color: var(--accent); }
+  .hero p {
+    color: var(--text-muted);
+    font-size: 16px;
+    font-weight: 300;
+    max-width: 540px;
+    margin: 0 auto;
+  }
+
+  /* ── SECTION ── */
+  .section {
+    margin-bottom: 72px;
+    animation: fadeUp 0.7s ease both;
+  }
+  .section:nth-child(2) { animation-delay: 0.1s; }
+  .section:nth-child(3) { animation-delay: 0.2s; }
+  .section:nth-child(4) { animation-delay: 0.3s; }
+  .section:nth-child(5) { animation-delay: 0.4s; }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--accent2);
+    margin-bottom: 8px;
+  }
+  .section-title {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 28px;
+    color: var(--text);
+  }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 24px;
+  }
+
+  /* ── FRONTEND STACK GRID ── */
+  .stack-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+  }
+  .stack-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 18px;
+    transition: border-color 0.2s, transform 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .stack-item::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--item-color, var(--accent));
+    opacity: 0.7;
+  }
+  .stack-item:hover { border-color: var(--item-color, var(--accent)); transform: translateY(-2px); }
+  .stack-item .label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--item-color, var(--accent));
+    margin-bottom: 6px;
+  }
+  .stack-item .name { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+  .stack-item .desc { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
+
+  /* ── DIAGRAMS ── */
+  .diagram-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 32px;
+    overflow-x: auto;
+  }
+
+  svg text { font-family: var(--mono), monospace; }
+
+  /* ── FLOW LEGEND ── */
+  .legend {
+    display: flex; gap: 24px; flex-wrap: wrap; margin-top: 16px;
+    font-size: 12px; color: var(--text-muted);
+  }
+  .legend-item { display: flex; align-items: center; gap: 8px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+
+  /* ── BEST PRACTICES TABLE ── */
+  .bp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media(max-width: 680px) { .bp-grid { grid-template-columns: 1fr; } }
+
+  .bp-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 20px;
+  }
+  .bp-card h4 {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent4);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  .bp-card ul { list-style: none; }
+  .bp-card ul li {
+    font-size: 13px;
+    color: var(--text-muted);
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .bp-card ul li:last-child { border-bottom: none; }
+  .bp-card ul li::before { content: '→'; color: var(--accent); flex-shrink: 0; margin-top: 1px; }
+
+  /* ── ANIM ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 56px 0;
+  }
+
+  .note {
+    background: #0f1a14;
+    border: 1px solid #1a3a28;
+    border-left: 3px solid var(--accent);
+    border-radius: 4px;
+    padding: 14px 18px;
+    font-size: 13px;
+    color: #7eb89a;
+    margin-top: 16px;
+  }
+
+  /* ── SCHEMA ── */
+  .schema-overview {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .schema-tbl {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px 14px;
+    border-left: 3px solid var(--item-color, var(--accent));
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .schema-tbl:hover {
+    border-color: var(--item-color, var(--accent));
+    transform: translateY(-1px);
+  }
+  .schema-tbl .tbl-name {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 3px;
+  }
+  .schema-tbl .tbl-desc {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.4;
+  }
+  .sub-title {
+    font-family: var(--mono);
+    font-size: 14px;
+    color: var(--text);
+    margin-bottom: 16px;
+    margin-top: 36px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- HEADER -->
+  <div class="hero">
+    <div class="hero-tag">Architecture Blueprint</div>
+    <h1>SaaS <span>POS System</span><br>Stack & Cloud Guide</h1>
+    <p>Laravel · Inertia · React — Frontend recommendations and cloud architecture patterns for production POS.</p>
+  </div>
+
+  <!-- ════════════════════════════════════
+       SECTION 1 — TECH STACK
+  ════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-label">01 / Tech Stack</div>
+    <div class="section-title">Recommended Tech Stack</div>
+
+    <h3 style="font-family: var(--mono); font-size: 14px; color: var(--text); margin-bottom: 16px; text-transform: uppercase; letter-spacing: 0.1em;">Frontend / Client</h3>
+    <div class="stack-grid">
+      <div class="stack-item" style="--item-color:#61dafb">
+        <div class="label">Core UI</div>
+        <div class="name">React 18 + Inertia.js</div>
+        <div class="desc">Server-driven SPA with Laravel. No REST overhead. SSR-friendly and great DX.</div>
+      </div>
+      <div class="stack-item" style="--item-color:#00e5a0">
+        <div class="label">Styling</div>
+        <div class="name">Tailwind CSS v4</div>
+        <div class="desc">Utility-first, JIT. Perfect for rapid POS dashboard iteration and theme customization per tenant.</div>
+      </div>
+      <div class="stack-item" style="--item-color:#a78bfa">
+        <div class="label">Component Library</div>
+        <div class="name">shadcn/ui</div>
+        <div class="desc">Accessible, unstyled-at-core, copy-into-repo pattern. You own the components — great for POS customization.</div>
+      </div>
+      <div class="stack-item" style="--item-color:#fb923c">
+        <div class="label">State Management</div>
+        <div class="name">Zustand</div>
+        <div class="desc">Lightweight global state for cart, session, offline queue. Far simpler than Redux for POS flows.</div>
+      </div>
+      <div class="stack-item" style="--item-color:#4f8eff">
+        <div class="label">Server State</div>
+        <div class="name">TanStack Query</div>
+        <div class="desc">Async data fetching, caching, background sync. Use alongside Inertia for complex data-heavy views.</div>
+      </div>
+      <div class="stack-item" style="--item-color:#f472b6">
+        <div class="label">Forms</div>
+        <div class="name">React Hook Form + Zod</div>
+        <div class="desc">Performant forms with schema validation. Inertia's useForm is fine for simple cases, RHF for complex POS forms.</div>
+      </div>
+      <div class="stack-item" style="--item-color:#34d399">
+        <div class="label">Charts & Reports</div>
+        <div class="name">Recharts / Tremor</div>
+        <div class="desc">Tremor provides ready-made dashboard primitives. Recharts for custom reporting charts.</div>
+      </div>
+      <div class="stack-item" style="--item-color:#fbbf24">
+        <div class="label">Offline / PWA</div>
+        <div class="name">Vite PWA + IndexedDB</div>
+        <div class="desc">Critical for POS — service worker caching, Dexie.js for offline cart/order queue.</div>
+      </div>
+      <div class="stack-item" style="--item-color:#e879f9">
+        <div class="label">Real-time</div>
+        <div class="name">Laravel Echo + Pusher</div>
+        <div class="desc">WebSocket events for live order updates, kitchen display, multi-terminal sync.</div>
+      </div>
+      <div class="stack-item" style="--item-color:#38bdf8">
+        <div class="label">Testing</div>
+        <div class="name">Vitest + Playwright</div>
+        <div class="desc">Vitest for unit/component tests, Playwright for E2E POS transaction flows.</div>
+      </div>
+      <div class="stack-item" style="--item-color:#a3e635">
+        <div class="label">Receipts / Print</div>
+        <div class="name">react-to-print + ESC/POS</div>
+        <div class="desc">Browser printing with react-to-print. For thermal printers use node-escpos or a print bridge service.</div>
+      </div>
+      <div class="stack-item" style="--item-color:#ff6b6b">
+        <div class="label">Barcode / QR</div>
+        <div class="name">@zxing/browser</div>
+        <div class="desc">Camera-based barcode scanning directly in browser. No native app needed for product lookup.</div>
+      </div>
+    </div>
+
+    <h3 style="font-family: var(--mono); font-size: 14px; color: var(--text); margin-bottom: 16px; margin-top: 48px; text-transform: uppercase; letter-spacing: 0.1em;">Backend / API</h3>
+    <div class="stack-grid">
+      <div class="stack-item" style="--item-color:#ff2d20">
+        <div class="label">Framework</div>
+        <div class="name">Laravel 11</div>
+        <div class="desc">Robust PHP framework for the core API, multi-tenancy routing, and business logic.</div>
+      </div>
+      <div class="stack-item" style="--item-color:#4f8eff">
+        <div class="label">Database</div>
+        <div class="name">PostgreSQL 16</div>
+        <div class="desc">Relational data store with schemas for perfect tenant isolation.</div>
+      </div>
+      <div class="stack-item" style="--item-color:#ff6b6b">
+        <div class="label">Caching & Queues</div>
+        <div class="name">Redis</div>
+        <div class="desc">In-memory datastore for fast cache retrieval and Horizon queue management.</div>
+      </div>
+      <div class="stack-item" style="--item-color:#00e5a0">
+        <div class="label">Performance</div>
+        <div class="name">Laravel Octane (Swoole)</div>
+        <div class="desc">Bootstraps the framework once, keeping it in memory for high-performance requests.</div>
+      </div>
+      <div class="stack-item" style="--item-color:#f472b6">
+        <div class="label">WebSockets</div>
+        <div class="name">Laravel Reverb</div>
+        <div class="desc">First-party WebSocket server for real-time POS updates and KDS syncing.</div>
+      </div>
+      <div class="stack-item" style="--item-color:#fbbf24">
+        <div class="label">Search</div>
+        <div class="name">Elasticsearch / Meilisearch</div>
+        <div class="desc">Lightning-fast full-text search for large product catalogs and instant lookups.</div>
+      </div>
+      <div class="stack-item" style="--item-color:#a78bfa">
+        <div class="label">Multi-Tenancy</div>
+        <div class="name">stancl/tenancy</div>
+        <div class="desc">Seamless separation of tenant databases, caches, files and domain routing.</div>
+      </div>
+      <div class="stack-item" style="--item-color:#34d399">
+        <div class="label">Auth</div>
+        <div class="name">Laravel Sanctum</div>
+        <div class="desc">Token-based authentication for terminal APIs and cookie-based for the admin SPA.</div>
+      </div>
+    </div>
+
+    <div class="note">
+      💡 <strong>Inertia Note:</strong> Use Inertia for all admin/back-office pages. For the actual POS terminal (cashier screen), consider a fully decoupled React SPA hitting a dedicated API — this enables better offline support and can run on tablets/kiosks independently.
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- ════════════════════════════════════
+       SECTION 2 — SYSTEM ARCHITECTURE
+  ════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-label">02 / Cloud Architecture</div>
+    <div class="section-title">Multi-Tenant SaaS POS — Cloud Architecture</div>
+
+    <div class="diagram-wrap">
+      <svg viewBox="0 0 1100 660" xmlns="http://www.w3.org/2000/svg" style="width:100%;min-width:800px">
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#4f8eff"/>
+          </marker>
+          <marker id="arrow-g" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#00e5a0"/>
+          </marker>
+          <marker id="arrow-r" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#ff6b6b"/>
+          </marker>
+          <filter id="glow">
+            <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+            <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+
+        <!-- ── CLIENTS LAYER ── -->
+        <rect x="20" y="20" width="1060" height="90" rx="6" fill="#11141c" stroke="#252b3b" stroke-width="1"/>
+        <text x="40" y="44" fill="#6b7494" font-size="10" letter-spacing="2" font-family="Space Mono">CLIENTS</text>
+
+        <!-- Browser -->
+        <rect x="50" y="52" width="130" height="44" rx="4" fill="#181c27" stroke="#4f8eff" stroke-width="1.5"/>
+        <text x="115" y="70" fill="#4f8eff" font-size="11" text-anchor="middle" font-family="Space Mono">Browser</text>
+        <text x="115" y="86" fill="#6b7494" font-size="9" text-anchor="middle">Admin Panel (Inertia)</text>
+
+        <!-- POS Terminal -->
+        <rect x="210" y="52" width="130" height="44" rx="4" fill="#181c27" stroke="#00e5a0" stroke-width="1.5"/>
+        <text x="275" y="70" fill="#00e5a0" font-size="11" text-anchor="middle" font-family="Space Mono">POS Terminal</text>
+        <text x="275" y="86" fill="#6b7494" font-size="9" text-anchor="middle">React PWA (offline)</text>
+
+        <!-- Mobile -->
+        <rect x="370" y="52" width="130" height="44" rx="4" fill="#181c27" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="435" y="70" fill="#a78bfa" font-size="11" text-anchor="middle" font-family="Space Mono">Mobile App</text>
+        <text x="435" y="86" fill="#6b7494" font-size="9" text-anchor="middle">React Native / Expo</text>
+
+        <!-- KDS -->
+        <rect x="530" y="52" width="130" height="44" rx="4" fill="#181c27" stroke="#fb923c" stroke-width="1.5"/>
+        <text x="595" y="70" fill="#fb923c" font-size="11" text-anchor="middle" font-family="Space Mono">Kitchen Display</text>
+        <text x="595" y="86" fill="#6b7494" font-size="9" text-anchor="middle">WebSocket client</text>
+
+        <!-- Third-party -->
+        <rect x="690" y="52" width="130" height="44" rx="4" fill="#181c27" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="755" y="70" fill="#fbbf24" font-size="11" text-anchor="middle" font-family="Space Mono">3rd Party APIs</text>
+        <text x="755" y="86" fill="#6b7494" font-size="9" text-anchor="middle">Payment / Loyalty</text>
+
+        <!-- Webhooks -->
+        <rect x="850" y="52" width="130" height="44" rx="4" fill="#181c27" stroke="#34d399" stroke-width="1.5"/>
+        <text x="915" y="70" fill="#34d399" font-size="11" text-anchor="middle" font-family="Space Mono">Webhooks</text>
+        <text x="915" y="86" fill="#6b7494" font-size="9" text-anchor="middle">Integrations outbound</text>
+
+        <!-- ── CDN / EDGE ── -->
+        <rect x="20" y="130" width="1060" height="60" rx="6" fill="#0e1520" stroke="#1a2535" stroke-width="1"/>
+        <text x="40" y="150" fill="#6b7494" font-size="10" letter-spacing="2" font-family="Space Mono">EDGE / CDN</text>
+        <rect x="200" y="138" width="200" height="38" rx="4" fill="#181c27" stroke="#4f8eff" stroke-width="1"/>
+        <text x="300" y="155" fill="#4f8eff" font-size="11" text-anchor="middle" font-family="Space Mono">Cloudflare CDN</text>
+        <text x="300" y="169" fill="#6b7494" font-size="9" text-anchor="middle">Static assets · DDoS · WAF</text>
+        <rect x="430" y="138" width="200" height="38" rx="4" fill="#181c27" stroke="#00e5a0" stroke-width="1"/>
+        <text x="530" y="155" fill="#00e5a0" font-size="11" text-anchor="middle" font-family="Space Mono">Load Balancer</text>
+        <text x="530" y="169" fill="#6b7494" font-size="9" text-anchor="middle">AWS ALB · SSL termination</text>
+        <rect x="660" y="138" width="200" height="38" rx="4" fill="#181c27" stroke="#a78bfa" stroke-width="1"/>
+        <text x="760" y="155" fill="#a78bfa" font-size="11" text-anchor="middle" font-family="Space Mono">API Gateway</text>
+        <text x="760" y="169" fill="#6b7494" font-size="9" text-anchor="middle">Rate limiting · Auth routing</text>
+
+        <!-- Arrows clients → edge -->
+        <line x1="550" y1="96" x2="550" y2="130" stroke="#4f8eff" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+
+        <!-- ── APP LAYER ── -->
+        <rect x="20" y="210" width="1060" height="130" rx="6" fill="#11141c" stroke="#252b3b" stroke-width="1"/>
+        <text x="40" y="230" fill="#6b7494" font-size="10" letter-spacing="2" font-family="Space Mono">APPLICATION LAYER — ECS / Kubernetes</text>
+
+        <rect x="50" y="238" width="170" height="88" rx="4" fill="#181c27" stroke="#00e5a0" stroke-width="1.5"/>
+        <text x="135" y="260" fill="#00e5a0" font-size="11" text-anchor="middle" font-family="Space Mono">Laravel App</text>
+        <text x="135" y="276" fill="#6b7494" font-size="9" text-anchor="middle">Inertia SSR · REST API</text>
+        <text x="135" y="290" fill="#6b7494" font-size="9" text-anchor="middle">Octane (Swoole)</text>
+        <text x="135" y="306" fill="#6b7494" font-size="9" text-anchor="middle">Multi-tenant routing</text>
+
+        <rect x="250" y="238" width="160" height="88" rx="4" fill="#181c27" stroke="#4f8eff" stroke-width="1.5"/>
+        <text x="330" y="260" fill="#4f8eff" font-size="11" text-anchor="middle" font-family="Space Mono">Queue Workers</text>
+        <text x="330" y="276" fill="#6b7494" font-size="9" text-anchor="middle">Laravel Horizon</text>
+        <text x="330" y="290" fill="#6b7494" font-size="9" text-anchor="middle">Reports · Emails</text>
+        <text x="330" y="306" fill="#6b7494" font-size="9" text-anchor="middle">Receipt generation</text>
+
+        <rect x="440" y="238" width="160" height="88" rx="4" fill="#181c27" stroke="#fb923c" stroke-width="1.5"/>
+        <text x="520" y="260" fill="#fb923c" font-size="11" text-anchor="middle" font-family="Space Mono">WebSocket</text>
+        <text x="520" y="276" fill="#6b7494" font-size="9" text-anchor="middle">Laravel Reverb</text>
+        <text x="520" y="290" fill="#6b7494" font-size="9" text-anchor="middle">or Soketi</text>
+        <text x="520" y="306" fill="#6b7494" font-size="9" text-anchor="middle">Real-time events</text>
+
+        <rect x="630" y="238" width="160" height="88" rx="4" fill="#181c27" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="710" y="260" fill="#a78bfa" font-size="11" text-anchor="middle" font-family="Space Mono">Scheduler</text>
+        <text x="710" y="276" fill="#6b7494" font-size="9" text-anchor="middle">Laravel Scheduler</text>
+        <text x="710" y="290" fill="#6b7494" font-size="9" text-anchor="middle">Daily reports</text>
+        <text x="710" y="306" fill="#6b7494" font-size="9" text-anchor="middle">Tenant billing jobs</text>
+
+        <rect x="820" y="238" width="160" height="88" rx="4" fill="#181c27" stroke="#34d399" stroke-width="1.5"/>
+        <text x="900" y="260" fill="#34d399" font-size="11" text-anchor="middle" font-family="Space Mono">Sanctum / OAuth</text>
+        <text x="900" y="276" fill="#6b7494" font-size="9" text-anchor="middle">API tokens</text>
+        <text x="900" y="290" fill="#6b7494" font-size="9" text-anchor="middle">JWT for POS terminal</text>
+        <text x="900" y="306" fill="#6b7494" font-size="9" text-anchor="middle">Role-based access</text>
+
+        <line x1="550" y1="190" x2="550" y2="210" stroke="#4f8eff" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+        <!-- ── DATA LAYER ── -->
+        <rect x="20" y="360" width="1060" height="130" rx="6" fill="#0e1520" stroke="#1a2535" stroke-width="1"/>
+        <text x="40" y="380" fill="#6b7494" font-size="10" letter-spacing="2" font-family="Space Mono">DATA LAYER</text>
+
+        <rect x="50" y="388" width="180" height="88" rx="4" fill="#181c27" stroke="#00e5a0" stroke-width="1.5"/>
+        <text x="140" y="410" fill="#00e5a0" font-size="11" text-anchor="middle" font-family="Space Mono">PostgreSQL</text>
+        <text x="140" y="426" fill="#6b7494" font-size="9" text-anchor="middle">RDS Multi-AZ</text>
+        <text x="140" y="442" fill="#6b7494" font-size="9" text-anchor="middle">Per-tenant schemas</text>
+        <text x="140" y="458" fill="#6b7494" font-size="9" text-anchor="middle">Read replica for reports</text>
+
+        <rect x="260" y="388" width="180" height="88" rx="4" fill="#181c27" stroke="#ff6b6b" stroke-width="1.5"/>
+        <text x="350" y="410" fill="#ff6b6b" font-size="11" text-anchor="middle" font-family="Space Mono">Redis</text>
+        <text x="350" y="426" fill="#6b7494" font-size="9" text-anchor="middle">ElastiCache</text>
+        <text x="350" y="442" fill="#6b7494" font-size="9" text-anchor="middle">Sessions · Cache</text>
+        <text x="350" y="458" fill="#6b7494" font-size="9" text-anchor="middle">Queue broker</text>
+
+        <rect x="470" y="388" width="180" height="88" rx="4" fill="#181c27" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="560" y="410" fill="#fbbf24" font-size="11" text-anchor="middle" font-family="Space Mono">S3 Storage</text>
+        <text x="560" y="426" fill="#6b7494" font-size="9" text-anchor="middle">Product images</text>
+        <text x="560" y="442" fill="#6b7494" font-size="9" text-anchor="middle">Receipt PDFs</text>
+        <text x="560" y="458" fill="#6b7494" font-size="9" text-anchor="middle">DB backups · Exports</text>
+
+        <rect x="680" y="388" width="180" height="88" rx="4" fill="#181c27" stroke="#38bdf8" stroke-width="1.5"/>
+        <text x="770" y="410" fill="#38bdf8" font-size="11" text-anchor="middle" font-family="Space Mono">Elasticsearch</text>
+        <text x="770" y="426" fill="#6b7494" font-size="9" text-anchor="middle">Product catalog search</text>
+        <text x="770" y="442" fill="#6b7494" font-size="9" text-anchor="middle">Order search / audit</text>
+        <text x="770" y="458" fill="#6b7494" font-size="9" text-anchor="middle">Full-text & filters</text>
+
+        <rect x="890" y="388" width="170" height="88" rx="4" fill="#181c27" stroke="#e879f9" stroke-width="1.5"/>
+        <text x="975" y="410" fill="#e879f9" font-size="11" text-anchor="middle" font-family="Space Mono">TimescaleDB</text>
+        <text x="975" y="426" fill="#6b7494" font-size="9" text-anchor="middle">Sales time-series</text>
+        <text x="975" y="442" fill="#6b7494" font-size="9" text-anchor="middle">Analytics queries</text>
+        <text x="975" y="458" fill="#6b7494" font-size="9" text-anchor="middle">Revenue dashboards</text>
+
+        <line x1="550" y1="340" x2="550" y2="360" stroke="#00e5a0" stroke-width="1.5" marker-end="url(#arrow-g)"/>
+
+        <!-- ── OBS LAYER ── -->
+        <rect x="20" y="510" width="1060" height="70" rx="6" fill="#11141c" stroke="#252b3b" stroke-width="1"/>
+        <text x="40" y="530" fill="#6b7494" font-size="10" letter-spacing="2" font-family="Space Mono">OBSERVABILITY & DEVOPS</text>
+
+        <rect x="50" y="538" width="150" height="34" rx="4" fill="#181c27" stroke="#ff6b6b" stroke-width="1"/>
+        <text x="125" y="550" fill="#ff6b6b" font-size="10" text-anchor="middle" font-family="Space Mono">Sentry</text>
+        <text x="125" y="564" fill="#6b7494" font-size="9" text-anchor="middle">Error tracking</text>
+
+        <rect x="220" y="538" width="150" height="34" rx="4" fill="#181c27" stroke="#fbbf24" stroke-width="1"/>
+        <text x="295" y="550" fill="#fbbf24" font-size="10" text-anchor="middle" font-family="Space Mono">Datadog / CW</text>
+        <text x="295" y="564" fill="#6b7494" font-size="9" text-anchor="middle">Metrics · APM</text>
+
+        <rect x="390" y="538" width="150" height="34" rx="4" fill="#181c27" stroke="#34d399" stroke-width="1"/>
+        <text x="465" y="550" fill="#34d399" font-size="10" text-anchor="middle" font-family="Space Mono">GitHub Actions</text>
+        <text x="465" y="564" fill="#6b7494" font-size="9" text-anchor="middle">CI/CD pipelines</text>
+
+        <rect x="560" y="538" width="150" height="34" rx="4" fill="#181c27" stroke="#4f8eff" stroke-width="1"/>
+        <text x="635" y="550" fill="#4f8eff" font-size="10" text-anchor="middle" font-family="Space Mono">Terraform</text>
+        <text x="635" y="564" fill="#6b7494" font-size="9" text-anchor="middle">IaC · Infra as Code</text>
+
+        <rect x="730" y="538" width="150" height="34" rx="4" fill="#181c27" stroke="#a78bfa" stroke-width="1"/>
+        <text x="805" y="550" fill="#a78bfa" font-size="10" text-anchor="middle" font-family="Space Mono">AWS Secrets Mgr</text>
+        <text x="805" y="564" fill="#6b7494" font-size="9" text-anchor="middle">Env vars · API keys</text>
+
+        <rect x="900" y="538" width="150" height="34" rx="4" fill="#181c27" stroke="#38bdf8" stroke-width="1"/>
+        <text x="975" y="550" fill="#38bdf8" font-size="10" text-anchor="middle" font-family="Space Mono">PagerDuty</text>
+        <text x="975" y="564" fill="#6b7494" font-size="9" text-anchor="middle">Incident alerts</text>
+
+        <line x1="550" y1="490" x2="550" y2="510" stroke="#4f8eff" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#arrow)"/>
+
+        <!-- title -->
+        <text x="550" y="648" fill="#3a4060" font-size="11" text-anchor="middle" font-family="Space Mono">Multi-Tenant SaaS POS — Cloud Architecture Overview</text>
+      </svg>
+
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#00e5a0"></div> Core services</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#4f8eff"></div> Infrastructure / routing</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ff6b6b"></div> Caching / monitoring</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#fbbf24"></div> Storage / analytics</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#a78bfa"></div> Auth / security</div>
+      </div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- ════════════════════════════════════
+       SECTION 3 — TRANSACTION FLOW
+  ════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-label">03 / Transaction Flowchart</div>
+    <div class="section-title">POS Sale Transaction Flow</div>
+
+    <div class="diagram-wrap">
+      <svg viewBox="0 0 900 520" xmlns="http://www.w3.org/2000/svg" style="width:100%;min-width:700px">
+        <defs>
+          <marker id="arr2" markerWidth="8" markerHeight="6" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#00e5a0"/>
+          </marker>
+          <marker id="arr2r" markerWidth="8" markerHeight="6" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#ff6b6b"/>
+          </marker>
+        </defs>
+
+        <!-- Flow nodes -->
+        <!-- START -->
+        <ellipse cx="450" cy="30" rx="70" ry="22" fill="#00e5a0" fill-opacity="0.15" stroke="#00e5a0" stroke-width="1.5"/>
+        <text x="450" y="35" text-anchor="middle" fill="#00e5a0" font-size="11" font-family="Space Mono">START SALE</text>
+
+        <line x1="450" y1="52" x2="450" y2="78" stroke="#00e5a0" stroke-width="1.5" marker-end="url(#arr2)"/>
+
+        <!-- Scan -->
+        <rect x="330" y="80" width="240" height="44" rx="4" fill="#181c27" stroke="#4f8eff" stroke-width="1.5"/>
+        <text x="450" y="98" text-anchor="middle" fill="#4f8eff" font-size="11" font-family="Space Mono">Scan / Search Product</text>
+        <text x="450" y="113" text-anchor="middle" fill="#6b7494" font-size="9">Barcode · Manual · Quick keys</text>
+
+        <line x1="450" y1="124" x2="450" y2="150" stroke="#00e5a0" stroke-width="1.5" marker-end="url(#arr2)"/>
+
+        <!-- Product lookup diamond -->
+        <polygon points="450,150 540,178 450,206 360,178" fill="#181c27" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="450" y="175" text-anchor="middle" fill="#fbbf24" font-size="10" font-family="Space Mono">Product</text>
+        <text x="450" y="190" text-anchor="middle" fill="#fbbf24" font-size="10" font-family="Space Mono">Found?</text>
+
+        <!-- YES path -->
+        <line x1="450" y1="206" x2="450" y2="232" stroke="#00e5a0" stroke-width="1.5" marker-end="url(#arr2)"/>
+        <text x="458" y="222" fill="#00e5a0" font-size="9" font-family="Space Mono">YES</text>
+
+        <!-- NO path -->
+        <line x1="360" y1="178" x2="240" y2="178" stroke="#ff6b6b" stroke-width="1.5" marker-end="url(#arr2r)"/>
+        <text x="310" y="171" fill="#ff6b6b" font-size="9" font-family="Space Mono">NO</text>
+        <rect x="120" y="158" width="120" height="40" rx="4" fill="#1a0e0e" stroke="#ff6b6b" stroke-width="1"/>
+        <text x="180" y="175" text-anchor="middle" fill="#ff6b6b" font-size="10" font-family="Space Mono">Show error</text>
+        <text x="180" y="189" text-anchor="middle" fill="#6b7494" font-size="9">Toast + log</text>
+
+        <!-- Add to cart -->
+        <rect x="330" y="234" width="240" height="44" rx="4" fill="#181c27" stroke="#00e5a0" stroke-width="1.5"/>
+        <text x="450" y="252" text-anchor="middle" fill="#00e5a0" font-size="11" font-family="Space Mono">Add to Cart</text>
+        <text x="450" y="267" text-anchor="middle" fill="#6b7494" font-size="9">Update Zustand store · Show line item</text>
+
+        <line x1="450" y1="278" x2="450" y2="304" stroke="#00e5a0" stroke-width="1.5" marker-end="url(#arr2)"/>
+
+        <!-- More items diamond -->
+        <polygon points="450,304 540,332 450,360 360,332" fill="#181c27" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="450" y="329" text-anchor="middle" fill="#a78bfa" font-size="10" font-family="Space Mono">More</text>
+        <text x="450" y="344" text-anchor="middle" fill="#a78bfa" font-size="10" font-family="Space Mono">Items?</text>
+
+        <!-- YES loop back -->
+        <line x1="540" y1="332" x2="640" y2="332" stroke="#a78bfa" stroke-width="1.5"/>
+        <line x1="640" y1="332" x2="640" y2="102" stroke="#a78bfa" stroke-width="1.5"/>
+        <line x1="640" y1="102" x2="572" y2="102" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arr2)"/>
+        <text x="645" y="220" fill="#a78bfa" font-size="9" font-family="Space Mono">YES</text>
+
+        <!-- NO -->
+        <line x1="450" y1="360" x2="450" y2="386" stroke="#00e5a0" stroke-width="1.5" marker-end="url(#arr2)"/>
+        <text x="458" y="376" fill="#00e5a0" font-size="9" font-family="Space Mono">NO</text>
+
+        <!-- Payment -->
+        <rect x="330" y="388" width="240" height="44" rx="4" fill="#181c27" stroke="#fb923c" stroke-width="1.5"/>
+        <text x="450" y="406" text-anchor="middle" fill="#fb923c" font-size="11" font-family="Space Mono">Process Payment</text>
+        <text x="450" y="421" text-anchor="middle" fill="#6b7494" font-size="9">Card / Cash / QR / Split</text>
+
+        <line x1="450" y1="432" x2="450" y2="458" stroke="#00e5a0" stroke-width="1.5" marker-end="url(#arr2)"/>
+
+        <!-- Success -->
+        <rect x="330" y="460" width="240" height="44" rx="4" fill="#0a1a10" stroke="#00e5a0" stroke-width="1.5"/>
+        <text x="450" y="478" text-anchor="middle" fill="#00e5a0" font-size="11" font-family="Space Mono">Order Saved + Receipt</text>
+        <text x="450" y="493" text-anchor="middle" fill="#6b7494" font-size="9">DB write · Print/email receipt · WS event</text>
+
+        <!-- Side events from payment -->
+        <line x1="572" y1="410" x2="700" y2="410" stroke="#fbbf24" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#arr2)"/>
+        <rect x="700" y="390" width="160" height="40" rx="4" fill="#181c27" stroke="#fbbf24" stroke-width="1"/>
+        <text x="780" y="407" text-anchor="middle" fill="#fbbf24" font-size="10" font-family="Space Mono">Payment Gateway</text>
+        <text x="780" y="421" text-anchor="middle" fill="#6b7494" font-size="9">MMQR / Transactease / MB</text>
+
+        <!-- Offline path note -->
+        <rect x="30" y="234" width="180" height="60" rx="4" fill="#0e1a0e" stroke="#34d399" stroke-width="1" stroke-dasharray="4 3"/>
+        <text x="120" y="255" text-anchor="middle" fill="#34d399" font-size="10" font-family="Space Mono">Offline Mode</text>
+        <text x="120" y="270" text-anchor="middle" fill="#6b7494" font-size="9">Queue in IndexedDB</text>
+        <text x="120" y="284" text-anchor="middle" fill="#6b7494" font-size="9">Sync when online</text>
+        <line x1="210" y1="264" x2="330" y2="256" stroke="#34d399" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#arr2)"/>
+      </svg>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- ════════════════════════════════════
+       SECTION 4 — MULTI-TENANCY
+  ════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-label">04 / Multi-Tenancy Strategy</div>
+    <div class="section-title">Tenant Isolation Diagram</div>
+
+    <div class="diagram-wrap">
+      <svg viewBox="0 0 900 300" xmlns="http://www.w3.org/2000/svg" style="width:100%;min-width:600px">
+        <!-- Shared infra top -->
+        <rect x="250" y="10" width="400" height="50" rx="6" fill="#181c27" stroke="#4f8eff" stroke-width="1.5"/>
+        <text x="450" y="31" text-anchor="middle" fill="#4f8eff" font-size="12" font-family="Space Mono">Shared Laravel App (Octane)</text>
+        <text x="450" y="50" text-anchor="middle" fill="#6b7494" font-size="10">Route via subdomain: tenant.yourpos.com → identify tenant middleware</text>
+
+        <!-- Three tenants -->
+        <rect x="30" y="110" width="230" height="160" rx="6" fill="#0e1520" stroke="#00e5a0" stroke-width="1.5"/>
+        <text x="145" y="135" text-anchor="middle" fill="#00e5a0" font-size="11" font-family="Space Mono">Tenant A — CoffeeChain</text>
+        <rect x="50" y="148" width="190" height="30" rx="3" fill="#181c27" stroke="#252b3b" stroke-width="1"/>
+        <text x="145" y="168" text-anchor="middle" fill="#6b7494" font-size="10">Schema: tenant_a</text>
+        <rect x="50" y="188" width="190" height="30" rx="3" fill="#181c27" stroke="#252b3b" stroke-width="1"/>
+        <text x="145" y="208" text-anchor="middle" fill="#6b7494" font-size="10">S3 prefix: /a/</text>
+        <rect x="50" y="228" width="190" height="30" rx="3" fill="#181c27" stroke="#252b3b" stroke-width="1"/>
+        <text x="145" y="248" text-anchor="middle" fill="#6b7494" font-size="10">Redis prefix: a:</text>
+
+        <rect x="335" y="110" width="230" height="160" rx="6" fill="#0e1520" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="450" y="135" text-anchor="middle" fill="#a78bfa" font-size="11" font-family="Space Mono">Tenant B — RetailCo</text>
+        <rect x="355" y="148" width="190" height="30" rx="3" fill="#181c27" stroke="#252b3b" stroke-width="1"/>
+        <text x="450" y="168" text-anchor="middle" fill="#6b7494" font-size="10">Schema: tenant_b</text>
+        <rect x="355" y="188" width="190" height="30" rx="3" fill="#181c27" stroke="#252b3b" stroke-width="1"/>
+        <text x="450" y="208" text-anchor="middle" fill="#6b7494" font-size="10">S3 prefix: /b/</text>
+        <rect x="355" y="228" width="190" height="30" rx="3" fill="#181c27" stroke="#252b3b" stroke-width="1"/>
+        <text x="450" y="248" text-anchor="middle" fill="#6b7494" font-size="10">Redis prefix: b:</text>
+
+        <rect x="640" y="110" width="230" height="160" rx="6" fill="#0e1520" stroke="#fb923c" stroke-width="1.5"/>
+        <text x="755" y="135" text-anchor="middle" fill="#fb923c" font-size="11" font-family="Space Mono">Tenant C — Enterprise</text>
+        <rect x="660" y="148" width="190" height="30" rx="3" fill="#181c27" stroke="#252b3b" stroke-width="1"/>
+        <text x="755" y="168" text-anchor="middle" fill="#6b7494" font-size="10">Dedicated DB (premium)</text>
+        <rect x="660" y="188" width="190" height="30" rx="3" fill="#181c27" stroke="#252b3b" stroke-width="1"/>
+        <text x="755" y="208" text-anchor="middle" fill="#6b7494" font-size="10">Isolated S3 bucket</text>
+        <rect x="660" y="228" width="190" height="30" rx="3" fill="#181c27" stroke="#252b3b" stroke-width="1"/>
+        <text x="755" y="248" text-anchor="middle" fill="#6b7494" font-size="10">Dedicated Redis cluster</text>
+
+        <!-- Arrows -->
+        <line x1="350" y1="60" x2="145" y2="110" stroke="#00e5a0" stroke-width="1.5" marker-end="url(#arr2)"/>
+        <line x1="450" y1="60" x2="450" y2="110" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arr2)"/>
+        <line x1="550" y1="60" x2="755" y2="110" stroke="#fb923c" stroke-width="1.5" marker-end="url(#arr2)"/>
+
+        <!-- Shared DB row -->
+        <rect x="30" y="282" width="530" height="14" rx="3" fill="#181c27" stroke="#252b3b" stroke-width="1"/>
+        <text x="295" y="293" text-anchor="middle" fill="#3a4060" font-size="9" font-family="Space Mono">Shared PostgreSQL — per-schema isolation (tenants A & B)</text>
+      </svg>
+    </div>
+    <div class="note">
+      💡 <strong>Recommended package:</strong> <code>stancl/tenancy</code> for Laravel handles subdomain identification, schema switching, and tenant lifecycle automatically. Use <code>spatie/laravel-permission</code> per tenant for role-based access control.
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- ════════════════════════════════════
+       SECTION 5 — BEST PRACTICES
+  ════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-label">05 / Best Practices</div>
+    <div class="section-title">Production Checklist</div>
+
+    <div class="bp-grid">
+      <div class="bp-card">
+        <h4>🔒 Security</h4>
+        <ul>
+          <li>HTTPS everywhere — force SSL at ALB level</li>
+          <li>API rate limiting per tenant (Laravel Throttle)</li>
+          <li>PCI-DSS: never store raw card data — tokenize via gateway</li>
+          <li>RBAC: cashier / manager / owner / superadmin roles</li>
+          <li>Audit log every transaction and price change</li>
+          <li>WAF rules at Cloudflare for SQLi/XSS</li>
+        </ul>
+      </div>
+      <div class="bp-card">
+        <h4>⚡ Performance</h4>
+        <ul>
+          <li>Laravel Octane + Swoole — persistent memory, 10x throughput</li>
+          <li>Redis cache for product catalog (hot data)</li>
+          <li>Elasticsearch for product search — never SQL LIKE queries</li>
+          <li>Read replica for all report/analytics queries</li>
+          <li>CDN all static assets — images, JS bundles via S3+CloudFront</li>
+          <li>Queue heavy work: receipt PDF gen, email, exports</li>
+        </ul>
+      </div>
+      <div class="bp-card">
+        <h4>📴 Offline Resilience</h4>
+        <ul>
+          <li>Service Worker caches product catalog + UI shell</li>
+          <li>Dexie.js (IndexedDB) queues orders when offline</li>
+          <li>Background sync API flushes queue on reconnect</li>
+          <li>Conflict resolution: server wins for inventory, local wins for receipts</li>
+          <li>Show connectivity status prominently in POS UI</li>
+        </ul>
+      </div>
+      <div class="bp-card">
+        <h4>📈 Scalability</h4>
+        <ul>
+          <li>Horizontal scaling via ECS autoscaling groups</li>
+          <li>Database connection pooling with PgBouncer</li>
+          <li>Event-driven: use Laravel Events + Listeners for decoupling</li>
+          <li>TimescaleDB or ClickHouse for analytics at scale</li>
+          <li>Separate read/write DB connections in Laravel config</li>
+          <li>Multi-region deployment for enterprise tenants</li>
+        </ul>
+      </div>
+      <div class="bp-card">
+        <h4>💳 Payments (Thailand/Asia)</h4>
+        <ul>
+          <li>2C2P or Omise for local payment methods (PromptPay, TrueMoney)</li>
+          <li>Stripe for international cards</li>
+          <li>Store only payment_intent_id, never card details</li>
+          <li>Implement idempotency keys for retry safety</li>
+          <li>Handle split payments (cash + card) in transaction model</li>
+        </ul>
+      </div>
+      <div class="bp-card">
+        <h4>🧱 Architecture Patterns</h4>
+        <ul>
+          <li>Repository pattern in Laravel for DB abstraction</li>
+          <li>Action classes for business logic (not fat controllers)</li>
+          <li>API versioning: /api/v1/ from day one</li>
+          <li>Feature flags (Laravel Pennant) for phased rollouts</li>
+          <li>Event sourcing for order state machine (consider Spatie ES)</li>
+          <li>CQRS: separate command (write) and query (read) paths</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- ════════════════════════════════════
+       SECTION 6 — DATABASE SCHEMA
+  ════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-label">06 / Database Schema</div>
+    <div class="section-title">PostgreSQL Multi-Tenant Schema</div>
+
+    <div class="note" style="margin-bottom:28px">
+      💡 <strong>Architecture:</strong> Single database, separate PostgreSQL schemas per tenant via <code>stancl/tenancy</code>. All primary keys are <strong>UUID v7</strong>. User-facing entities carry a <strong>slug</strong> column. Monetary columns use <code>NUMERIC(12,2)</code>. Timestamps are <code>TIMESTAMPTZ</code>.
+    </div>
+
+    <h3 class="sub-title" style="margin-top:0">Central Schema (public)</h3>
+    <div class="schema-overview">
+      <div class="schema-tbl" style="--item-color:#00e5a0">
+        <div class="tbl-name">tenants</div>
+        <div class="tbl-desc">Tenant registry — id, name, plan, settings, data</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#4f8eff">
+        <div class="tbl-name">domains</div>
+        <div class="tbl-desc">Tenant domains — e.g. acme.irra-pos.com</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#a78bfa">
+        <div class="tbl-name">users</div>
+        <div class="tbl-desc">Central users — role, 2FA, tenant_id, store_id</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#fb923c">
+        <div class="tbl-name">sessions</div>
+        <div class="tbl-desc">Session storage — user_id, IP, user_agent</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#f472b6">
+        <div class="tbl-name">personal_access_tokens</div>
+        <div class="tbl-desc">Sanctum API tokens for POS terminals</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#34d399">
+        <div class="tbl-name">password_reset_tokens</div>
+        <div class="tbl-desc">Password reset flow tokens</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#6b7494">
+        <div class="tbl-name">cache / cache_locks</div>
+        <div class="tbl-desc">Database cache driver tables</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#6b7494">
+        <div class="tbl-name">jobs / job_batches / failed_jobs</div>
+        <div class="tbl-desc">Queue infrastructure tables</div>
+      </div>
+    </div>
+
+    <h3 class="sub-title">Tenant Schema (per-tenant)</h3>
+    <div class="schema-overview">
+      <div class="schema-tbl" style="--item-color:#00e5a0">
+        <div class="tbl-name">stores</div>
+        <div class="tbl-desc">Physical business locations — address, timezone, currency</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#4f8eff">
+        <div class="tbl-name">categories</div>
+        <div class="tbl-desc">Self-referencing hierarchy for product grouping</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#34d399">
+        <div class="tbl-name">tax_rates</div>
+        <div class="tbl-desc">Tax configurations — rate, inclusive/exclusive</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#4f8eff">
+        <div class="tbl-name">products</div>
+        <div class="tbl-desc">Product catalog — SKU, barcode, price, cost, inventory</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#38bdf8">
+        <div class="tbl-name">product_variants</div>
+        <div class="tbl-desc">Size, color, or other product variations</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#f472b6">
+        <div class="tbl-name">customers</div>
+        <div class="tbl-desc">Customer registry — loyalty points, contact info</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#fbbf24">
+        <div class="tbl-name">discounts</div>
+        <div class="tbl-desc">Percentage or fixed discounts with date ranges</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#fb923c">
+        <div class="tbl-name">registers</div>
+        <div class="tbl-desc">Physical POS terminal/register devices per store</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#a78bfa">
+        <div class="tbl-name">shifts</div>
+        <div class="tbl-desc">Cash register sessions — open/close balances</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#e879f9">
+        <div class="tbl-name">cash_drawer_operations</div>
+        <div class="tbl-desc">Immutable log of every cash movement in a shift</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#ff6b6b">
+        <div class="tbl-name">orders</div>
+        <div class="tbl-desc">Immutable sale records — idempotency, status, totals</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#ff6b6b">
+        <div class="tbl-name">order_items</div>
+        <div class="tbl-desc">Line items with snapshot pricing at time of sale</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#fbbf24">
+        <div class="tbl-name">payments</div>
+        <div class="tbl-desc">Payment records — split tender support (cash/card/QR)</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#a78bfa">
+        <div class="tbl-name">stock_movements</div>
+        <div class="tbl-desc">Immutable inventory ledger — sale, return, purchase, adjustment</div>
+      </div>
+      <div class="schema-tbl" style="--item-color:#fb923c">
+        <div class="tbl-name">audit_logs</div>
+        <div class="tbl-desc">General-purpose audit trail for sensitive operations</div>
+      </div>
+    </div>
+
+    <div class="note">
+      💡 <strong>Enum Strategy:</strong> PostgreSQL <code>VARCHAR</code> + <code>CHECK</code> constraints (not native enums) so Laravel string-backed enums map directly. Roles: cashier, manager, owner, superadmin. Order statuses: pending, completed, voided, refunded.
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- ════════════════════════════════════
+       SECTION 7 — ERD DIAGRAMS
+  ════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-label">07 / Entity Relationship Diagrams</div>
+    <div class="section-title">Central Schema ERD</div>
+
+    <div class="diagram-wrap">
+      <svg viewBox="0 0 920 330" xmlns="http://www.w3.org/2000/svg" style="width:100%;min-width:650px">
+
+        <!-- ══ tenants ══ -->
+        <rect x="30" y="20" width="190" height="76" rx="4" fill="#181c27" stroke="#00e5a0" stroke-width="1.5"/>
+        <rect x="31" y="21" width="188" height="22" rx="3" fill="#00e5a0" fill-opacity="0.15"/>
+        <text x="125" y="36" text-anchor="middle" fill="#00e5a0" font-size="10" font-weight="700" font-family="Space Mono">tenants</text>
+        <line x1="30" y1="44" x2="220" y2="44" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="40" y="58" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="210" y="58" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="40" y="72" fill="#6b7494" font-size="9" font-family="Space Mono">name</text>
+        <text x="40" y="86" fill="#6b7494" font-size="9" font-family="Space Mono">plan · settings · data</text>
+
+        <!-- ══ domains ══ -->
+        <rect x="30" y="140" width="190" height="76" rx="4" fill="#181c27" stroke="#4f8eff" stroke-width="1.5"/>
+        <rect x="31" y="141" width="188" height="22" rx="3" fill="#4f8eff" fill-opacity="0.15"/>
+        <text x="125" y="156" text-anchor="middle" fill="#4f8eff" font-size="10" font-weight="700" font-family="Space Mono">domains</text>
+        <line x1="30" y1="164" x2="220" y2="164" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="40" y="178" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="210" y="178" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="40" y="192" fill="#6b7494" font-size="9" font-family="Space Mono">domain</text><text x="210" y="192" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">UNIQUE</text>
+        <text x="40" y="206" fill="#fbbf24" font-size="9" font-family="Space Mono">tenant_id</text><text x="210" y="206" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+
+        <!-- ══ users ══ -->
+        <rect x="300" y="20" width="240" height="132" rx="4" fill="#181c27" stroke="#a78bfa" stroke-width="1.5"/>
+        <rect x="301" y="21" width="238" height="22" rx="3" fill="#a78bfa" fill-opacity="0.15"/>
+        <text x="420" y="36" text-anchor="middle" fill="#a78bfa" font-size="10" font-weight="700" font-family="Space Mono">users</text>
+        <line x1="300" y1="44" x2="540" y2="44" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="310" y="58" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="530" y="58" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK UUID</text>
+        <text x="310" y="72" fill="#fbbf24" font-size="9" font-family="Space Mono">tenant_id</text><text x="530" y="72" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="310" y="86" fill="#6b7494" font-size="9" font-family="Space Mono">email</text>
+        <text x="310" y="100" fill="#6b7494" font-size="9" font-family="Space Mono">role</text><text x="530" y="100" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">CHECK</text>
+        <text x="310" y="114" fill="#fbbf24" font-size="9" font-family="Space Mono">store_id</text><text x="530" y="114" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="310" y="128" fill="#6b7494" font-size="9" font-family="Space Mono">is_active · 2fa_*</text>
+        <text x="310" y="142" fill="#6b7494" font-size="9" font-family="Space Mono">last_login_at · _ip</text>
+
+        <!-- ══ sessions ══ -->
+        <rect x="300" y="200" width="200" height="76" rx="4" fill="#181c27" stroke="#fb923c" stroke-width="1.5"/>
+        <rect x="301" y="201" width="198" height="22" rx="3" fill="#fb923c" fill-opacity="0.15"/>
+        <text x="400" y="216" text-anchor="middle" fill="#fb923c" font-size="10" font-weight="700" font-family="Space Mono">sessions</text>
+        <line x1="300" y1="224" x2="500" y2="224" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="310" y="238" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="490" y="238" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="310" y="252" fill="#fbbf24" font-size="9" font-family="Space Mono">user_id</text><text x="490" y="252" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="310" y="266" fill="#6b7494" font-size="9" font-family="Space Mono">ip · payload · activity</text>
+
+        <!-- ══ personal_access_tokens ══ -->
+        <rect x="630" y="20" width="240" height="90" rx="4" fill="#181c27" stroke="#f472b6" stroke-width="1.5"/>
+        <rect x="631" y="21" width="238" height="22" rx="3" fill="#f472b6" fill-opacity="0.15"/>
+        <text x="750" y="36" text-anchor="middle" fill="#f472b6" font-size="10" font-weight="700" font-family="Space Mono">personal_access_tokens</text>
+        <line x1="630" y1="44" x2="870" y2="44" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="640" y="58" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="860" y="58" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="640" y="72" fill="#fbbf24" font-size="9" font-family="Space Mono">tokenable_type/_id</text><text x="860" y="72" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK poly</text>
+        <text x="640" y="86" fill="#6b7494" font-size="9" font-family="Space Mono">name · token · abilities</text>
+        <text x="640" y="100" fill="#6b7494" font-size="9" font-family="Space Mono">expires_at</text>
+
+        <!-- ══ password_reset_tokens ══ -->
+        <rect x="630" y="155" width="240" height="62" rx="4" fill="#181c27" stroke="#34d399" stroke-width="1.5"/>
+        <rect x="631" y="156" width="238" height="22" rx="3" fill="#34d399" fill-opacity="0.15"/>
+        <text x="750" y="171" text-anchor="middle" fill="#34d399" font-size="10" font-weight="700" font-family="Space Mono">password_reset_tokens</text>
+        <line x1="630" y1="179" x2="870" y2="179" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="640" y="193" fill="#00e5a0" font-size="9" font-family="Space Mono">email</text><text x="860" y="193" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="640" y="207" fill="#6b7494" font-size="9" font-family="Space Mono">token</text>
+
+        <!-- ══ infrastructure ══ -->
+        <rect x="630" y="260" width="240" height="50" rx="4" fill="#0e1520" stroke="#252b3b" stroke-width="1" stroke-dasharray="4 3"/>
+        <text x="750" y="280" text-anchor="middle" fill="#6b7494" font-size="9" font-family="Space Mono">cache · cache_locks</text>
+        <text x="750" y="296" text-anchor="middle" fill="#6b7494" font-size="9" font-family="Space Mono">jobs · job_batches · failed_jobs</text>
+
+        <!-- ══ RELATIONSHIP LINES ══ -->
+
+        <!-- tenants 1→* domains -->
+        <line x1="125" y1="96" x2="125" y2="140" stroke="#4f8eff" stroke-width="1.5"/>
+        <text x="110" y="110" fill="#00e5a0" font-size="9" font-weight="700" font-family="Space Mono">1</text>
+        <text x="110" y="136" fill="#4f8eff" font-size="9" font-weight="700" font-family="Space Mono">*</text>
+
+        <!-- tenants 1→* users -->
+        <line x1="220" y1="58" x2="300" y2="72" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="228" y="52" fill="#00e5a0" font-size="9" font-weight="700" font-family="Space Mono">1</text>
+        <text x="288" y="66" fill="#a78bfa" font-size="9" font-weight="700" font-family="Space Mono">*</text>
+
+        <!-- users 1→* sessions -->
+        <line x1="400" y1="152" x2="400" y2="200" stroke="#fb923c" stroke-width="1.5"/>
+        <text x="407" y="166" fill="#a78bfa" font-size="9" font-weight="700" font-family="Space Mono">1</text>
+        <text x="407" y="198" fill="#fb923c" font-size="9" font-weight="700" font-family="Space Mono">*</text>
+
+        <!-- users 1→* personal_access_tokens -->
+        <line x1="540" y1="58" x2="630" y2="72" stroke="#f472b6" stroke-width="1.5"/>
+        <text x="548" y="52" fill="#a78bfa" font-size="9" font-weight="700" font-family="Space Mono">1</text>
+        <text x="618" y="66" fill="#f472b6" font-size="9" font-weight="700" font-family="Space Mono">*</text>
+
+        <!-- title -->
+        <text x="460" y="322" fill="#3a4060" font-size="10" text-anchor="middle" font-family="Space Mono">Central Schema (public) — Entity Relationships</text>
+      </svg>
+
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#00e5a0"></div> Primary key (PK)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#fbbf24"></div> Foreign key (FK)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#6b7494"></div> Attributes</div>
+      </div>
+    </div>
+
+    <h3 class="sub-title" style="margin-top:48px">Tenant Schema ERD</h3>
+
+    <div class="diagram-wrap">
+      <svg viewBox="0 0 1050 720" xmlns="http://www.w3.org/2000/svg" style="width:100%;min-width:750px">
+
+        <!-- ══ GROUP BACKGROUNDS ══ -->
+        <rect x="17" y="12" width="470" height="280" rx="6" fill="#4f8eff" fill-opacity="0.03" stroke="#4f8eff" stroke-width="0.5" stroke-opacity="0.15"/>
+        <text x="27" y="24" fill="#4f8eff" font-size="8" letter-spacing="1.5" opacity="0.5" font-family="Space Mono">PRODUCT CATALOG</text>
+
+        <rect x="797" y="12" width="218" height="510" rx="6" fill="#00e5a0" fill-opacity="0.03" stroke="#00e5a0" stroke-width="0.5" stroke-opacity="0.15"/>
+        <text x="807" y="24" fill="#00e5a0" font-size="8" letter-spacing="1.5" opacity="0.5" font-family="Space Mono">STORE OPERATIONS</text>
+
+        <rect x="17" y="308" width="733" height="262" rx="6" fill="#ff6b6b" fill-opacity="0.03" stroke="#ff6b6b" stroke-width="0.5" stroke-opacity="0.15"/>
+        <text x="27" y="320" fill="#ff6b6b" font-size="8" letter-spacing="1.5" opacity="0.5" font-family="Space Mono">SALES &amp; ORDERS</text>
+
+        <!-- ══ CROSS-CLUSTER DASHED LINES (drawn under entities) ══ -->
+
+        <!-- products → order_items (product_id FK) -->
+        <path d="M470,82 L510,82 L510,391 L535,391" fill="none" stroke="#4f8eff" stroke-width="1" stroke-dasharray="4 3" opacity="0.4"/>
+
+        <!-- stores → orders (store_id FK) -->
+        <path d="M810,80 L770,80 L770,377 L490,377" fill="none" stroke="#00e5a0" stroke-width="1" stroke-dasharray="4 3" opacity="0.4"/>
+
+        <!-- products → stock_movements (product_id FK) -->
+        <path d="M270,124 L252,124 L252,642 L250,642" fill="none" stroke="#a78bfa" stroke-width="1" stroke-dasharray="4 3" opacity="0.4"/>
+
+        <!-- ══ categories ══ -->
+        <rect x="30" y="30" width="185" height="76" rx="4" fill="#181c27" stroke="#4f8eff" stroke-width="1.5"/>
+        <rect x="31" y="31" width="183" height="22" rx="3" fill="#4f8eff" fill-opacity="0.15"/>
+        <text x="122" y="46" text-anchor="middle" fill="#4f8eff" font-size="10" font-weight="700" font-family="Space Mono">categories</text>
+        <line x1="30" y1="54" x2="215" y2="54" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="40" y="68" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="205" y="68" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="40" y="82" fill="#fbbf24" font-size="9" font-family="Space Mono">parent_id</text><text x="205" y="82" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK self</text>
+        <text x="40" y="96" fill="#6b7494" font-size="9" font-family="Space Mono">slug · name</text>
+
+        <!-- categories self-ref loop -->
+        <path d="M30,68 L12,68 L12,88 L30,88" fill="none" stroke="#fbbf24" stroke-width="1" stroke-dasharray="3 2"/>
+        <polygon points="30,85 22,88 30,91" fill="#fbbf24"/>
+
+        <!-- ══ tax_rates ══ -->
+        <rect x="30" y="150" width="185" height="76" rx="4" fill="#181c27" stroke="#34d399" stroke-width="1.5"/>
+        <rect x="31" y="151" width="183" height="22" rx="3" fill="#34d399" fill-opacity="0.15"/>
+        <text x="122" y="166" text-anchor="middle" fill="#34d399" font-size="10" font-weight="700" font-family="Space Mono">tax_rates</text>
+        <line x1="30" y1="174" x2="215" y2="174" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="40" y="188" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="205" y="188" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="40" y="202" fill="#6b7494" font-size="9" font-family="Space Mono">name</text>
+        <text x="40" y="216" fill="#6b7494" font-size="9" font-family="Space Mono">rate · is_inclusive</text>
+
+        <!-- ══ products ══ -->
+        <rect x="270" y="30" width="200" height="118" rx="4" fill="#181c27" stroke="#4f8eff" stroke-width="1.5"/>
+        <rect x="271" y="31" width="198" height="22" rx="3" fill="#4f8eff" fill-opacity="0.15"/>
+        <text x="370" y="46" text-anchor="middle" fill="#4f8eff" font-size="10" font-weight="700" font-family="Space Mono">products</text>
+        <line x1="270" y1="54" x2="470" y2="54" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="280" y="68" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="460" y="68" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="280" y="82" fill="#fbbf24" font-size="9" font-family="Space Mono">category_id</text><text x="460" y="82" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="280" y="96" fill="#fbbf24" font-size="9" font-family="Space Mono">tax_rate_id</text><text x="460" y="96" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="280" y="110" fill="#6b7494" font-size="9" font-family="Space Mono">sku · barcode</text><text x="460" y="110" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">UNIQUE</text>
+        <text x="280" y="124" fill="#6b7494" font-size="9" font-family="Space Mono">name · price · cost</text>
+        <text x="280" y="138" fill="#6b7494" font-size="9" font-family="Space Mono">is_trackable · metadata</text>
+
+        <!-- ══ product_variants ══ -->
+        <rect x="270" y="195" width="200" height="90" rx="4" fill="#181c27" stroke="#38bdf8" stroke-width="1.5"/>
+        <rect x="271" y="196" width="198" height="22" rx="3" fill="#38bdf8" fill-opacity="0.15"/>
+        <text x="370" y="211" text-anchor="middle" fill="#38bdf8" font-size="10" font-weight="700" font-family="Space Mono">product_variants</text>
+        <line x1="270" y1="219" x2="470" y2="219" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="280" y="233" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="460" y="233" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="280" y="247" fill="#fbbf24" font-size="9" font-family="Space Mono">product_id</text><text x="460" y="247" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="280" y="261" fill="#6b7494" font-size="9" font-family="Space Mono">sku · name</text>
+        <text x="280" y="275" fill="#6b7494" font-size="9" font-family="Space Mono">price_override</text>
+
+        <!-- ══ stores ══ -->
+        <rect x="810" y="30" width="190" height="76" rx="4" fill="#181c27" stroke="#00e5a0" stroke-width="1.5"/>
+        <rect x="811" y="31" width="188" height="22" rx="3" fill="#00e5a0" fill-opacity="0.15"/>
+        <text x="905" y="46" text-anchor="middle" fill="#00e5a0" font-size="10" font-weight="700" font-family="Space Mono">stores</text>
+        <line x1="810" y1="54" x2="1000" y2="54" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="820" y="68" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="990" y="68" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="820" y="82" fill="#6b7494" font-size="9" font-family="Space Mono">slug · name</text>
+        <text x="820" y="96" fill="#6b7494" font-size="9" font-family="Space Mono">timezone · currency</text>
+
+        <!-- ══ registers ══ -->
+        <rect x="810" y="150" width="190" height="90" rx="4" fill="#181c27" stroke="#fb923c" stroke-width="1.5"/>
+        <rect x="811" y="151" width="188" height="22" rx="3" fill="#fb923c" fill-opacity="0.15"/>
+        <text x="905" y="166" text-anchor="middle" fill="#fb923c" font-size="10" font-weight="700" font-family="Space Mono">registers</text>
+        <line x1="810" y1="174" x2="1000" y2="174" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="820" y="188" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="990" y="188" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="820" y="202" fill="#fbbf24" font-size="9" font-family="Space Mono">store_id</text><text x="990" y="202" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="820" y="216" fill="#6b7494" font-size="9" font-family="Space Mono">name · status</text>
+        <text x="820" y="230" fill="#6b7494" font-size="9" font-family="Space Mono">sync_status</text>
+
+        <!-- ══ shifts ══ -->
+        <rect x="810" y="285" width="190" height="90" rx="4" fill="#181c27" stroke="#a78bfa" stroke-width="1.5"/>
+        <rect x="811" y="286" width="188" height="22" rx="3" fill="#a78bfa" fill-opacity="0.15"/>
+        <text x="905" y="301" text-anchor="middle" fill="#a78bfa" font-size="10" font-weight="700" font-family="Space Mono">shifts</text>
+        <line x1="810" y1="309" x2="1000" y2="309" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="820" y="323" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="990" y="323" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="820" y="337" fill="#fbbf24" font-size="9" font-family="Space Mono">register_id</text><text x="990" y="337" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="820" y="351" fill="#fbbf24" font-size="9" font-family="Space Mono">user_id</text><text x="990" y="351" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="820" y="365" fill="#6b7494" font-size="9" font-family="Space Mono">opened_at · closed_at</text>
+
+        <!-- ══ cash_drawer_operations ══ -->
+        <rect x="810" y="420" width="190" height="90" rx="4" fill="#181c27" stroke="#e879f9" stroke-width="1.5"/>
+        <rect x="811" y="421" width="188" height="22" rx="3" fill="#e879f9" fill-opacity="0.15"/>
+        <text x="905" y="436" text-anchor="middle" fill="#e879f9" font-size="9" font-weight="700" font-family="Space Mono">cash_drawer_ops</text>
+        <line x1="810" y1="444" x2="1000" y2="444" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="820" y="458" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="990" y="458" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="820" y="472" fill="#fbbf24" font-size="9" font-family="Space Mono">shift_id</text><text x="990" y="472" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="820" y="486" fill="#6b7494" font-size="9" font-family="Space Mono">type · amount</text>
+        <text x="820" y="500" fill="#6b7494" font-size="9" font-family="Space Mono">reason</text>
+
+        <!-- ══ customers ══ -->
+        <rect x="30" y="330" width="185" height="76" rx="4" fill="#181c27" stroke="#f472b6" stroke-width="1.5"/>
+        <rect x="31" y="331" width="183" height="22" rx="3" fill="#f472b6" fill-opacity="0.15"/>
+        <text x="122" y="346" text-anchor="middle" fill="#f472b6" font-size="10" font-weight="700" font-family="Space Mono">customers</text>
+        <line x1="30" y1="354" x2="215" y2="354" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="40" y="368" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="205" y="368" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="40" y="382" fill="#6b7494" font-size="9" font-family="Space Mono">name · phone</text>
+        <text x="40" y="396" fill="#6b7494" font-size="9" font-family="Space Mono">loyalty_points</text>
+
+        <!-- ══ discounts ══ -->
+        <rect x="30" y="445" width="185" height="90" rx="4" fill="#181c27" stroke="#fbbf24" stroke-width="1.5"/>
+        <rect x="31" y="446" width="183" height="22" rx="3" fill="#fbbf24" fill-opacity="0.15"/>
+        <text x="122" y="461" text-anchor="middle" fill="#fbbf24" font-size="10" font-weight="700" font-family="Space Mono">discounts</text>
+        <line x1="30" y1="469" x2="215" y2="469" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="40" y="483" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="205" y="483" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="40" y="497" fill="#6b7494" font-size="9" font-family="Space Mono">name · type</text>
+        <text x="40" y="511" fill="#6b7494" font-size="9" font-family="Space Mono">value</text>
+        <text x="40" y="525" fill="#6b7494" font-size="9" font-family="Space Mono">starts_at · expires_at</text>
+
+        <!-- ══ orders ══ -->
+        <rect x="270" y="325" width="220" height="132" rx="4" fill="#181c27" stroke="#ff6b6b" stroke-width="1.5"/>
+        <rect x="271" y="326" width="218" height="22" rx="3" fill="#ff6b6b" fill-opacity="0.15"/>
+        <text x="380" y="341" text-anchor="middle" fill="#ff6b6b" font-size="10" font-weight="700" font-family="Space Mono">orders</text>
+        <line x1="270" y1="349" x2="490" y2="349" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="280" y="363" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="480" y="363" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="280" y="377" fill="#fbbf24" font-size="9" font-family="Space Mono">store_id</text><text x="480" y="377" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="280" y="391" fill="#fbbf24" font-size="9" font-family="Space Mono">register_id · shift_id</text><text x="480" y="391" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="280" y="405" fill="#fbbf24" font-size="9" font-family="Space Mono">customer_id</text><text x="480" y="405" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="280" y="419" fill="#fbbf24" font-size="9" font-family="Space Mono">discount_id</text><text x="480" y="419" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="280" y="433" fill="#6b7494" font-size="9" font-family="Space Mono">status · total</text>
+        <text x="280" y="447" fill="#6b7494" font-size="9" font-family="Space Mono">idempotency_key</text><text x="480" y="447" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">UNIQUE</text>
+
+        <!-- ══ order_items ══ -->
+        <rect x="535" y="325" width="200" height="104" rx="4" fill="#181c27" stroke="#ff6b6b" stroke-width="1.5"/>
+        <rect x="536" y="326" width="198" height="22" rx="3" fill="#ff6b6b" fill-opacity="0.15"/>
+        <text x="635" y="341" text-anchor="middle" fill="#ff6b6b" font-size="10" font-weight="700" font-family="Space Mono">order_items</text>
+        <line x1="535" y1="349" x2="735" y2="349" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="545" y="363" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="725" y="363" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="545" y="377" fill="#fbbf24" font-size="9" font-family="Space Mono">order_id</text><text x="725" y="377" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="545" y="391" fill="#fbbf24" font-size="9" font-family="Space Mono">product_id</text><text x="725" y="391" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="545" y="405" fill="#6b7494" font-size="9" font-family="Space Mono">quantity · unit_price</text>
+        <text x="545" y="419" fill="#6b7494" font-size="9" font-family="Space Mono">total · tax</text>
+
+        <!-- ══ payments ══ -->
+        <rect x="535" y="478" width="200" height="90" rx="4" fill="#181c27" stroke="#fbbf24" stroke-width="1.5"/>
+        <rect x="536" y="479" width="198" height="22" rx="3" fill="#fbbf24" fill-opacity="0.15"/>
+        <text x="635" y="494" text-anchor="middle" fill="#fbbf24" font-size="10" font-weight="700" font-family="Space Mono">payments</text>
+        <line x1="535" y1="502" x2="735" y2="502" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="545" y="516" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="725" y="516" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="545" y="530" fill="#fbbf24" font-size="9" font-family="Space Mono">order_id</text><text x="725" y="530" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="545" y="544" fill="#6b7494" font-size="9" font-family="Space Mono">method · amount</text>
+        <text x="545" y="558" fill="#6b7494" font-size="9" font-family="Space Mono">reference · status</text>
+
+        <!-- ══ stock_movements ══ -->
+        <rect x="30" y="590" width="220" height="104" rx="4" fill="#181c27" stroke="#a78bfa" stroke-width="1.5"/>
+        <rect x="31" y="591" width="218" height="22" rx="3" fill="#a78bfa" fill-opacity="0.15"/>
+        <text x="140" y="606" text-anchor="middle" fill="#a78bfa" font-size="10" font-weight="700" font-family="Space Mono">stock_movements</text>
+        <line x1="30" y1="614" x2="250" y2="614" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="40" y="628" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="240" y="628" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="40" y="642" fill="#fbbf24" font-size="9" font-family="Space Mono">product_id</text><text x="240" y="642" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="40" y="656" fill="#fbbf24" font-size="9" font-family="Space Mono">store_id</text><text x="240" y="656" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">FK</text>
+        <text x="40" y="670" fill="#6b7494" font-size="9" font-family="Space Mono">type · quantity</text>
+        <text x="40" y="684" fill="#6b7494" font-size="9" font-family="Space Mono">reference_type/_id</text>
+
+        <!-- ══ audit_logs ══ -->
+        <rect x="810" y="565" width="190" height="76" rx="4" fill="#181c27" stroke="#fb923c" stroke-width="1.5"/>
+        <rect x="811" y="566" width="188" height="22" rx="3" fill="#fb923c" fill-opacity="0.15"/>
+        <text x="905" y="581" text-anchor="middle" fill="#fb923c" font-size="10" font-weight="700" font-family="Space Mono">audit_logs</text>
+        <line x1="810" y1="589" x2="1000" y2="589" stroke="#252b3b" stroke-width="0.5"/>
+        <text x="820" y="603" fill="#00e5a0" font-size="9" font-family="Space Mono">id</text><text x="990" y="603" text-anchor="end" fill="#3a4060" font-size="8" font-family="Space Mono">PK</text>
+        <text x="820" y="617" fill="#6b7494" font-size="9" font-family="Space Mono">action</text>
+        <text x="820" y="631" fill="#6b7494" font-size="9" font-family="Space Mono">auditable_type/_id</text>
+
+        <!-- ══ RELATIONSHIP LINES ══ -->
+
+        <!-- categories 1→* products -->
+        <line x1="215" y1="68" x2="270" y2="82" stroke="#4f8eff" stroke-width="1.5"/>
+        <text x="222" y="62" fill="#00e5a0" font-size="9" font-weight="700" font-family="Space Mono">1</text>
+        <text x="258" y="76" fill="#4f8eff" font-size="9" font-weight="700" font-family="Space Mono">*</text>
+
+        <!-- tax_rates 1→* products -->
+        <line x1="215" y1="195" x2="270" y2="96" stroke="#34d399" stroke-width="1.5"/>
+        <text x="222" y="191" fill="#00e5a0" font-size="9" font-weight="700" font-family="Space Mono">1</text>
+        <text x="258" y="92" fill="#34d399" font-size="9" font-weight="700" font-family="Space Mono">*</text>
+
+        <!-- products 1→* product_variants -->
+        <line x1="370" y1="148" x2="370" y2="195" stroke="#38bdf8" stroke-width="1.5"/>
+        <text x="377" y="162" fill="#4f8eff" font-size="9" font-weight="700" font-family="Space Mono">1</text>
+        <text x="377" y="193" fill="#38bdf8" font-size="9" font-weight="700" font-family="Space Mono">*</text>
+
+        <!-- stores 1→* registers -->
+        <line x1="905" y1="106" x2="905" y2="150" stroke="#fb923c" stroke-width="1.5"/>
+        <text x="912" y="120" fill="#00e5a0" font-size="9" font-weight="700" font-family="Space Mono">1</text>
+        <text x="912" y="148" fill="#fb923c" font-size="9" font-weight="700" font-family="Space Mono">*</text>
+
+        <!-- registers 1→* shifts -->
+        <line x1="905" y1="240" x2="905" y2="285" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="912" y="254" fill="#fb923c" font-size="9" font-weight="700" font-family="Space Mono">1</text>
+        <text x="912" y="283" fill="#a78bfa" font-size="9" font-weight="700" font-family="Space Mono">*</text>
+
+        <!-- shifts 1→* cash_drawer_ops -->
+        <line x1="905" y1="375" x2="905" y2="420" stroke="#e879f9" stroke-width="1.5"/>
+        <text x="912" y="389" fill="#a78bfa" font-size="9" font-weight="700" font-family="Space Mono">1</text>
+        <text x="912" y="418" fill="#e879f9" font-size="9" font-weight="700" font-family="Space Mono">*</text>
+
+        <!-- customers ?→* orders -->
+        <line x1="215" y1="375" x2="270" y2="405" stroke="#f472b6" stroke-width="1.5"/>
+        <text x="222" y="369" fill="#f472b6" font-size="9" font-weight="700" font-family="Space Mono">?</text>
+        <text x="258" y="399" fill="#ff6b6b" font-size="9" font-weight="700" font-family="Space Mono">*</text>
+
+        <!-- discounts ?→* orders -->
+        <line x1="215" y1="490" x2="270" y2="419" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="222" y="486" fill="#fbbf24" font-size="9" font-weight="700" font-family="Space Mono">?</text>
+        <text x="258" y="415" fill="#ff6b6b" font-size="9" font-weight="700" font-family="Space Mono">*</text>
+
+        <!-- orders 1→* order_items -->
+        <line x1="490" y1="370" x2="535" y2="377" stroke="#ff6b6b" stroke-width="1.5"/>
+        <text x="496" y="364" fill="#ff6b6b" font-size="9" font-weight="700" font-family="Space Mono">1</text>
+        <text x="523" y="371" fill="#ff6b6b" font-size="9" font-weight="700" font-family="Space Mono">*</text>
+
+        <!-- orders 1→* payments -->
+        <line x1="490" y1="440" x2="535" y2="530" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="496" y="434" fill="#ff6b6b" font-size="9" font-weight="700" font-family="Space Mono">1</text>
+        <text x="523" y="524" fill="#fbbf24" font-size="9" font-weight="700" font-family="Space Mono">*</text>
+
+        <!-- title -->
+        <text x="525" y="712" fill="#3a4060" font-size="10" text-anchor="middle" font-family="Space Mono">Tenant Schema (per-tenant) — Entity Relationships</text>
+      </svg>
+
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#00e5a0"></div> PK / 1-side</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#fbbf24"></div> Foreign key (FK)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#6b7494"></div> Attributes</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#4f8eff"></div> Product catalog</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ff6b6b"></div> Sales & orders</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#00e5a0"></div> Store operations</div>
+      </div>
+    </div>
+
+    <div class="note" style="margin-top:20px">
+      💡 <strong>Dashed lines</strong> represent cross-cluster foreign keys (e.g. orders.store_id → stores, order_items.product_id → products). <strong>?→*</strong> indicates an optional relationship (nullable FK). Current stock is calculated as <code>SUM(stock_movements.quantity)</code> per product per store — no denormalized stock column.
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div style="text-align:center;margin-top:60px;padding-top:32px;border-top:1px solid var(--border)">
+    <p style="font-family:var(--mono);font-size:11px;color:var(--text-dim)">SaaS POS Architecture Guide · Laravel + Inertia + React</p>
+  </div>
+
+</div>
+</body>
+</html>
